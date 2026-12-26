@@ -337,7 +337,7 @@ const [focusSkill, setFocusSkill] = useState('ALL');
 const [teacherSample, setTeacherSample] = useState('');
 const [comments, setComments] = useState([]);
 const [isGenerating, setIsGenerating] = useState(false);
-const [apiKey, setApiKey] = useState('');
+const [apiKey, setApiKey] = useState(import.meta.env.VITE_GEMINI_API_KEY || '');
 
 const [targetedLookForIds, setTargetedLookForIds] = useState(
 () =>
