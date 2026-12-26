@@ -405,7 +405,7 @@ const map = {};
 Object.keys(LEARNING_SKILLS_DATA).forEach((skill) => {
 LEARNING_SKILLS_DATA[skill].lookFors.forEach((section, catIndex) => {
 section.items.forEach((item, itemIndex) => {
-const id = ${skill}--${catIndex}--${itemIndex};
+const id = `${skill}--${catIndex}--${itemIndex}`;
 map[id] = { id, skill, category: section.category, description: item };
 });
 });
