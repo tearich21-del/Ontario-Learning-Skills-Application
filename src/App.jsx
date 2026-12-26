@@ -424,7 +424,7 @@ const handleAddStudent = (e) => {
 e.preventDefault();
 const trimmed = newStudentName.trim();
 if (!trimmed) return;
-const newStu = { id: stu-${Date.now()}, name: trimmed, scores: {} };
+const newStu = { id: `stu-${Date.now()}`, name: trimmed, scores: {} };
 setStudents((prev) => [...prev, newStu]);
 setActiveStudentId(newStu.id);
 setNewStudentName('');
