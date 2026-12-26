@@ -428,7 +428,7 @@ const newStu = { id: `stu-${Date.now()}`, name: trimmed, scores: {} };
 setStudents((prev) => [...prev, newStu]);
 setActiveStudentId(newStu.id);
 setNewStudentName('');
-showToast(Added ${trimmed});
+showToast(`Added ${trimmed}`);
 };
 
 const handleDeleteStudent = (e, id) => {
@@ -455,7 +455,7 @@ const toggleAllInSkill = (skillName) => {
 const ids = [];
 LEARNING_SKILLS_DATA[skillName].lookFors.forEach((section, catIndex) => {
 section.items.forEach((_, itemIndex) => {
-ids.push(${skillName}--${catIndex}--${itemIndex});
+ids.push(`${skillName}--${catIndex}--${itemIndex}`);
 });
 });
 setTargetedLookForIds((prev) => {
@@ -493,7 +493,7 @@ return { ...s, scores: { ...s.scores, [currentTerm]: termScores } };
 };
 
 const copyComment = (text, voice) => {
-navigator.clipboard.writeText(text).then(() => showToast(Copied "${voice}" comment!));
+navigator.clipboard.writeText(text).then(() => showToast(`Copied "${voice}" comment!`));
 };
 
 const generateComments = async () => {
