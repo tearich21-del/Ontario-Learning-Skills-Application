@@ -350,6 +350,67 @@ function loadSaved() {
   return { data: null, error: 'Saved data could not be read. Automatic saving is off.' };
 }
 
+const SKILL_FOCUS = {
+  Responsibility: 'meeting commitments and taking ownership',
+  Organization: 'managing time, tasks and materials',
+  'Independent Work': 'working with minimal supervision',
+  Collaboration: 'contributing to and supporting a group',
+  Initiative: 'showing curiosity and trying new things',
+  'Self-Regulation': 'setting goals and managing challenges',
+};
+
+function buildDrafts({ name, term, length, skills, targets, lookForMap, scores }) {
+  const first = name.split(' ')[0];
+  const all = [];
+  const results = [];
+
+  skills.forEach((skill) => {
+    const items = targets
+      .filter((id) => id.startsWith(`${skill}--`) && typeof scores[id] === 'number')
+      .map((id) => ({ text: lookForMap[id].description, score: scores[id] }));
+    if (!items.length) return;
+    all.push(...items);
+    const avg = items.reduce((sum, i) => sum + i.score, 0) / items.length;
+    const [word, how] =
+      avg >= 9 ? ['excellent', 'consistently and independently']
+      : avg >= 7 ? ['good', 'with little prompting']
+      : avg >= 5 ? ['satisfactory', 'with occasional reminders']
+      : ['developing', 'with frequent support'];
+    results.push({ skill, word, how });
+  });
+
+  const low = [...all].sort((a, b) => a.score - b.score)[0];
+  const goal = low.text.charAt(0).toLowerCase() + low.text.slice(1, -1);
+  const next = `"${goal}"`;
+
+  const voices = [
+    ['Warm & Encouraging', 'shows', `It has been a pleasure supporting ${first} during ${term}.`,
+      `With encouragement, a next goal for ${first} is this look-for: ${next}.`],
+    ['Direct & Professional', 'demonstrates', `This comment summarizes ${first}'s Learning Skills for ${term}.`,
+      `The priority for improvement is this look-for: ${next}.`],
+    ['Growth-Focused & Action-Oriented', 'is showing', `${term} gives ${first} a clear starting point for growth.`,
+      `To move forward, ${first} can set and check a weekly goal for this look-for: ${next}.`],
+  ];
+
+  return voices.map(([voice, verb, opening, closing]) => {
+    let body;
+    if (length === 'concise') {
+      const groups = {};
+      results.forEach((r) => (groups[r.word] ||= []).push(r.skill));
+      body = Object.entries(groups).map(
+        ([word, names]) => `${first} ${verb} ${word} skills in ${names.join(', ')}.`
+      );
+    } else if (length === 'detailed') {
+      body = results.map(
+        (r) => `In ${r.skill}, which involves ${SKILL_FOCUS[r.skill]}, ${first} ${verb} ${r.word} skills and meets expectations ${r.how}.`
+      );
+    } else {
+      body = results.map((r) => `In ${r.skill}, ${first} ${verb} ${r.word} skills ${r.how}.`);
+    }
+    return { voice, comment: [opening, ...body, closing].join(' ') };
+  });
+}
+
 export default function App() {
   const [saved] = useState(loadSaved);
   const [canSave, setCanSave] = useState(!saved.error);
@@ -611,7 +672,7 @@ export default function App() {
           : '100-120 words';
       try {
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
             apiKey.trim()
           )}`,
           {
@@ -622,7 +683,7 @@ export default function App() {
                 {
                   parts: [
                     {
-                      text: `You are an Ontario educator writing report card Learning Skills comments.\nStudent: ${activeStudent.name}\nTerm: ${currentTerm}\nLength: ${wordTarget} per comment.\n${
+                      text: `You are an Ontario educator writing report card Learning Skills comments.\nStudent: ${activeStudent.name}\nTerm: ${currentTerm}\nLength: ${wordTarget} per comment. Each comment must name and address every learning skill in the Data.\n${
                         teacherSample ? `Teacher Writing Sample:\n"${teacherSample}"\n` : ''
                       }\nData:\n${summaryText}\n\nReturn a JSON array of exactly 3 objects with keys "voice" and "comment" for: "Warm & Encouraging", "Direct & Professional", and "Growth-Focused & Action-Oriented".`,
                     },
@@ -642,28 +703,26 @@ export default function App() {
             return;
           }
         }
-      } catch {
-        // Fall through to built-in drafts
+        console.error('Gemini error', res.status, await res.text());
+      } catch (err) {
+        console.error('Gemini error', err);
       }
     }
 
-    // Instant built-in 3-voice drafts
-    setComments([
-      {
-        voice: 'Warm & Encouraging',
-        comment: `${activeStudent.name} has had a wonderful ${currentTerm}! It is a pleasure to see their progress across the targeted learning skills. With continued encouragement and practice on the lower-scored look-fors, ${activeStudent.name} is well on their way to even greater confidence next term.`,
-      },
-      {
-        voice: 'Direct & Professional',
-        comment: `During ${currentTerm}, ${activeStudent.name} demonstrated consistent performance across the evaluated learning skills. Their tabulated look-for scores highlight clear strengths as well as specific areas requiring greater consistency. Focusing on targeted classroom routines will support continued achievement.`,
-      },
-      {
-        voice: 'Growth-Focused & Action-Oriented',
-        comment: `This term, ${activeStudent.name} built a solid foundation in their targeted learning skills. To take the next step forward, ${activeStudent.name} is encouraged to set one concrete goal based on their lower-scored look-fors and check in weekly on their progress.`,
-      },
-    ]);
+    // Built-in drafts
+    setComments(
+      buildDrafts({
+        name: activeStudent.name,
+        term: currentTerm,
+        length: commentLength,
+        skills,
+        targets: Array.from(targetedLookForIds),
+        lookForMap,
+        scores: termScores,
+      })
+    );
     setIsGenerating(false);
-    showToast(apiKey.trim() ? 'Used fallback drafts (check API key).' : 'Generated 3 sample drafts!');
+    showToast(apiKey.trim() ? 'Gemini failed. Showing built-in drafts.' : 'Generated 3 drafts.');
   };
 
   return (
